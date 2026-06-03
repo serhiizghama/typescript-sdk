@@ -30,6 +30,19 @@ export class ReadBuffer {
                 if (error instanceof SyntaxError) {
                     continue;
                 }
+                // Attach the recoverable request id to the error so transport layers
+                // can send a -32600 Invalid Request response and unblock waiting clients.
+                try {
+                    const raw: unknown = JSON.parse(line);
+                    if (raw !== null && typeof raw === 'object' && !Array.isArray(raw)) {
+                        const id = (raw as Record<string, unknown>).id;
+                        if (typeof id === 'string' || typeof id === 'number') {
+                            Object.assign(error as object, { recoveredId: id });
+                        }
+                    }
+                } catch {
+                    // JSON.parse should not fail here since SyntaxErrors were already filtered above
+                }
                 throw error;
             }
         }

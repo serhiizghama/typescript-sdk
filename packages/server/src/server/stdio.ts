@@ -1,7 +1,7 @@
 import type { Readable, Writable } from 'node:stream';
 
 import type { JSONRPCMessage, Transport } from '@modelcontextprotocol/core';
-import { ReadBuffer, serializeMessage } from '@modelcontextprotocol/core';
+import { INVALID_REQUEST, ReadBuffer, serializeMessage } from '@modelcontextprotocol/core';
 import { process } from '@modelcontextprotocol/server/_shims';
 
 /**
@@ -72,6 +72,20 @@ export class StdioServerTransport implements Transport {
                 this.onmessage?.(message);
             } catch (error) {
                 this.onerror?.(error as Error);
+
+                // When the request id is recoverable, send a -32600 Invalid Request
+                // error response so the client can unblock its pending request instead
+                // of hanging until a timeout.
+                const recoveredId = (error as { recoveredId?: string | number }).recoveredId;
+                if (recoveredId !== undefined) {
+                    this.send({
+                        jsonrpc: '2.0',
+                        id: recoveredId,
+                        error: { code: INVALID_REQUEST, message: 'Invalid Request' },
+                    }).catch(() => {
+                        // Ignore send errors — transport may already be in a degraded state
+                    });
+                }
             }
         }
     }
