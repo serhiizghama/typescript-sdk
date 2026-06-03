@@ -195,7 +195,7 @@ test('should send -32600 error response when frame is invalid JSON-RPC with reco
     expect(response).toMatchObject({
         jsonrpc: '2.0',
         id: 99,
-        error: { code: -32600, message: 'Invalid Request' },
+        error: { code: -32600, message: 'Invalid Request' }
     });
 });
 
@@ -213,7 +213,7 @@ test('should send -32600 error response when frame is invalid JSON-RPC with reco
     expect(response).toMatchObject({
         jsonrpc: '2.0',
         id: 'req-abc',
-        error: { code: -32600, message: 'Invalid Request' },
+        error: { code: -32600, message: 'Invalid Request' }
     });
 });
 

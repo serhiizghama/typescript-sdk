@@ -81,7 +81,7 @@ export class StdioServerTransport implements Transport {
                     this.send({
                         jsonrpc: '2.0',
                         id: recoveredId,
-                        error: { code: INVALID_REQUEST, message: 'Invalid Request' },
+                        error: { code: INVALID_REQUEST, message: 'Invalid Request' }
                     }).catch(() => {
                         // Ignore send errors — transport may already be in a degraded state
                     });
