@@ -179,3 +179,54 @@ test('should fire onerror before onclose on stdout error', async () => {
 
     expect(events).toEqual(['error', 'close']);
 });
+
+test('should send -32600 error response when frame is invalid JSON-RPC with recoverable numeric id', async () => {
+    const server = new StdioServerTransport(input, output);
+    server.onerror = () => {};
+
+    await server.start();
+
+    // Valid JSON but missing jsonrpc field; id is recoverable
+    input.push('{"id":99,"method":"tools/list","params":{}}\n');
+
+    await new Promise(resolve => setTimeout(resolve, 10));
+
+    const response = outputBuffer.readMessage();
+    expect(response).toMatchObject({
+        jsonrpc: '2.0',
+        id: 99,
+        error: { code: -32600, message: 'Invalid Request' },
+    });
+});
+
+test('should send -32600 error response when frame is invalid JSON-RPC with recoverable string id', async () => {
+    const server = new StdioServerTransport(input, output);
+    server.onerror = () => {};
+
+    await server.start();
+
+    input.push('{"id":"req-abc","method":"tools/list","params":{}}\n');
+
+    await new Promise(resolve => setTimeout(resolve, 10));
+
+    const response = outputBuffer.readMessage();
+    expect(response).toMatchObject({
+        jsonrpc: '2.0',
+        id: 'req-abc',
+        error: { code: -32600, message: 'Invalid Request' },
+    });
+});
+
+test('should not send error response when frame has no recoverable id', async () => {
+    const server = new StdioServerTransport(input, output);
+    server.onerror = () => {};
+
+    await server.start();
+
+    // Notification-like frame with no id and missing jsonrpc
+    input.push('{"method":"notifications/initialized","params":{}}\n');
+
+    await new Promise(resolve => setTimeout(resolve, 10));
+
+    expect(outputBuffer.readMessage()).toBeNull();
+});

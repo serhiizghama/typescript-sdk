@@ -112,4 +112,66 @@ describe('non-JSON line filtering', () => {
 
         expect(() => readBuffer.readMessage()).toThrow();
     });
+
+    test('should attach recoveredId to error when JSON-RPC frame has a recoverable string id', () => {
+        const readBuffer = new ReadBuffer();
+        // Valid JSON but missing jsonrpc field; id is recoverable
+        readBuffer.append(Buffer.from('{"id":"req-1","method":"tools/list","params":{}}\n'));
+
+        let thrownError: unknown;
+        try {
+            readBuffer.readMessage();
+        } catch (e) {
+            thrownError = e;
+        }
+
+        expect(thrownError).toBeDefined();
+        expect((thrownError as { recoveredId?: unknown }).recoveredId).toBe('req-1');
+    });
+
+    test('should attach recoveredId to error when JSON-RPC frame has a recoverable numeric id', () => {
+        const readBuffer = new ReadBuffer();
+        readBuffer.append(Buffer.from('{"id":42,"method":"tools/list","params":{}}\n'));
+
+        let thrownError: unknown;
+        try {
+            readBuffer.readMessage();
+        } catch (e) {
+            thrownError = e;
+        }
+
+        expect(thrownError).toBeDefined();
+        expect((thrownError as { recoveredId?: unknown }).recoveredId).toBe(42);
+    });
+
+    test('should not attach recoveredId when the frame has no id field', () => {
+        const readBuffer = new ReadBuffer();
+        // Notification-like frame missing jsonrpc; no id
+        readBuffer.append(Buffer.from('{"method":"notifications/initialized","params":{}}\n'));
+
+        let thrownError: unknown;
+        try {
+            readBuffer.readMessage();
+        } catch (e) {
+            thrownError = e;
+        }
+
+        expect(thrownError).toBeDefined();
+        expect((thrownError as { recoveredId?: unknown }).recoveredId).toBeUndefined();
+    });
+
+    test('should not attach recoveredId for batch (array) frames', () => {
+        const readBuffer = new ReadBuffer();
+        readBuffer.append(Buffer.from('[{"jsonrpc":"2.0","id":1,"method":"ping"},{"jsonrpc":"2.0","id":2,"method":"ping"}]\n'));
+
+        let thrownError: unknown;
+        try {
+            readBuffer.readMessage();
+        } catch (e) {
+            thrownError = e;
+        }
+
+        expect(thrownError).toBeDefined();
+        expect((thrownError as { recoveredId?: unknown }).recoveredId).toBeUndefined();
+    });
 });
